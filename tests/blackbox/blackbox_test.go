@@ -125,6 +125,7 @@ func TestLauncherResolvesUnsetHomeFromUserDatabase(t *testing.T) {
 
 func TestHookCommandsResolveHomeSafely(t *testing.T) {
 	paths := []string{
+		"integrations/antigravity/hooks.json",
 		"integrations/marketplace/plugins/agent-guard/hooks/claude.json",
 		"integrations/marketplace/plugins/agent-guard/hooks/codex.json",
 		"integrations/cursor/hooks.json",
@@ -207,6 +208,23 @@ func TestLauncherDisableSentinelAndExpiry(t *testing.T) {
 		}
 	})
 
+	t.Run("antigravity-active", func(t *testing.T) {
+		home := newHome(t, false)
+		writeExecutable(t, filepath.Join(home, ".local/bin/agent-guard"), "#!/bin/sh\nexit 2\n")
+		writeFile(t, filepath.Join(home, ".config/agent-guard/disabled"), "")
+
+		pre := runLauncher(t, home, []string{"--tool", "antigravity"}, antigravityPrePayload())
+		var preBody map[string]string
+		if pre.exitCode != 0 || json.Unmarshal([]byte(pre.stdout), &preBody) != nil || preBody["decision"] != "allow" {
+			t.Fatalf("Antigravity PreToolUse disabled result = (%d, %q, %q)", pre.exitCode, pre.stdout, pre.stderr)
+		}
+
+		prompt := runLauncher(t, home, []string{"--tool", "antigravity"}, antigravityPromptPayload())
+		if prompt.exitCode != 0 || strings.TrimSpace(prompt.stdout) != "{}" {
+			t.Fatalf("Antigravity PreInvocation disabled result = (%d, %q, %q)", prompt.exitCode, prompt.stdout, prompt.stderr)
+		}
+	})
+
 	t.Run("expired", func(t *testing.T) {
 		home := newHome(t, false)
 		writeExecutable(t, filepath.Join(home, ".local/bin/agent-guard"), "#!/bin/sh\nexit 2\n")
@@ -285,30 +303,98 @@ func TestRealScannerContractsThroughLauncher(t *testing.T) {
 
 func TestPreBlockMatrixThroughLauncher(t *testing.T) {
 	home := newHome(t, true)
-	for _, tool := range []string{"claude", "codex", "cursor", "opencode"} {
+	for _, tool := range []string{"antigravity", "claude", "codex", "cursor", "opencode"} {
 		t.Run(tool, func(t *testing.T) {
-			got := runLauncher(t, home, []string{"--tool", tool}, secretPrePayload())
-			if tool == "cursor" {
+			payload := secretPrePayload()
+			if tool == "antigravity" {
+				payload = antigravityPrePayload()
+			}
+			got := runLauncher(t, home, []string{"--tool", tool}, payload)
+			switch tool {
+			case "antigravity":
+				var body map[string]string
+				if got.exitCode != 0 || json.Unmarshal([]byte(got.stdout), &body) != nil || body["decision"] != "deny" || !strings.Contains(body["reason"], "stripe-access-token") {
+					t.Fatalf("Antigravity denial = %#v", got)
+				}
+			case "cursor":
 				var body map[string]string
 				if got.exitCode != 0 || json.Unmarshal([]byte(got.stdout), &body) != nil || body["permission"] != "deny" {
 					t.Fatalf("Cursor denial = %#v", got)
 				}
-				return
-			}
-			if got.exitCode != 2 || !strings.Contains(got.stderr, "stripe-access-token") {
-				t.Fatalf("%s denial = %#v", tool, got)
+			default:
+				if got.exitCode != 2 || !strings.Contains(got.stderr, "stripe-access-token") {
+					t.Fatalf("%s denial = %#v", tool, got)
+				}
 			}
 		})
 	}
 }
 
+func TestPromptAndBatchGuardsThroughLauncher(t *testing.T) {
+	home := newHome(t, true)
+
+	t.Run("claude-prompt", func(t *testing.T) {
+		body, _ := json.Marshal(map[string]any{
+			"hook_event_name": "UserPromptSubmit",
+			"prompt":          "key=" + syntheticSecret(),
+		})
+		got := runLauncher(t, home, []string{"--tool", "claude"}, string(body))
+		var resp map[string]any
+		if got.exitCode != 0 || json.Unmarshal([]byte(got.stdout), &resp) != nil || resp["decision"] != "block" {
+			t.Fatalf("Claude prompt block = %#v", got)
+		}
+		specific, _ := resp["hookSpecificOutput"].(map[string]any)
+		if specific["suppressOriginalPrompt"] != true {
+			t.Fatalf("Claude prompt hookSpecificOutput = %#v", specific)
+		}
+	})
+
+	t.Run("claude-batch-failed-tool", func(t *testing.T) {
+		body, _ := json.Marshal(map[string]any{
+			"hook_event_name": "PostToolBatch",
+			"tool_calls": []any{
+				map[string]any{
+					"tool_name":     "Bash",
+					"tool_input":    map[string]any{"command": "deploy.sh"},
+					"tool_response": "Exit code 1\n" + syntheticSecret(),
+				},
+			},
+		})
+		got := runLauncher(t, home, []string{"--tool", "claude"}, string(body))
+		var resp map[string]any
+		if got.exitCode != 0 || json.Unmarshal([]byte(got.stdout), &resp) != nil || resp["continue"] != false || resp["decision"] != "block" {
+			t.Fatalf("Claude PostToolBatch block = %#v", got)
+		}
+	})
+
+	t.Run("antigravity-pre-invocation", func(t *testing.T) {
+		got := runLauncher(t, home, []string{"--tool", "antigravity"}, antigravityPromptPayload())
+		var resp map[string]any
+		if got.exitCode != 0 || json.Unmarshal([]byte(got.stdout), &resp) != nil || resp["terminationBehavior"] != "terminate" {
+			t.Fatalf("Antigravity PreInvocation block = %#v", got)
+		}
+	})
+}
+
 func TestPostRedactionMatrixThroughLauncher(t *testing.T) {
 	home := newHome(t, true)
 	secret := syntheticSecret()
-	for _, tool := range []string{"claude", "codex", "cursor", "opencode"} {
+	for _, tool := range []string{"antigravity", "claude", "codex", "cursor", "opencode"} {
 		t.Run(tool, func(t *testing.T) {
-			got := runLauncher(t, home, []string{"--tool", tool}, secretPostPayload())
+			payload := secretPostPayload()
+			if tool == "antigravity" {
+				payload = antigravityPostErrorPayload()
+			}
+			got := runLauncher(t, home, []string{"--tool", tool}, payload)
 			switch tool {
+			case "antigravity":
+				var body map[string]string
+				if got.exitCode != 0 || json.Unmarshal([]byte(got.stdout), &body) != nil {
+					t.Fatalf("Antigravity post result = %#v", got)
+				}
+				if strings.Contains(body["overwriteResult"], secret) || !strings.Contains(body["overwriteResult"], "exit status 1") {
+					t.Fatalf("Antigravity overwriteResult = %q", body["overwriteResult"])
+				}
 			case "claude":
 				var body map[string]map[string]any
 				if got.exitCode != 0 || json.Unmarshal([]byte(got.stdout), &body) != nil {
@@ -661,6 +747,39 @@ func secretPostPayload() string {
 		"tool_response": map[string]any{
 			"output": "build ok\ntoken: " + syntheticSecret() + "\ndone",
 		},
+	})
+	return string(body)
+}
+
+func antigravityPrePayload() string {
+	body, _ := json.Marshal(map[string]any{
+		"hookEventName": "PreToolUse",
+		"toolCall": map[string]any{
+			"id":   "toolu_01",
+			"name": "run_command",
+			"args": map[string]any{"CommandLine": "printf %s " + syntheticSecret()},
+		},
+	})
+	return string(body)
+}
+
+func antigravityPromptPayload() string {
+	body, _ := json.Marshal(map[string]any{
+		"hookEventName": "PreInvocation",
+		"lastUserInput": "use " + syntheticSecret(),
+	})
+	return string(body)
+}
+
+func antigravityPostErrorPayload() string {
+	body, _ := json.Marshal(map[string]any{
+		"hookEventName": "PostToolUse",
+		"toolCall": map[string]any{
+			"id":   "toolu_01",
+			"name": "run_command",
+			"args": map[string]any{"CommandLine": "deploy.sh"},
+		},
+		"error": "exit status 1\ntoken: " + syntheticSecret() + "\ndone",
 	})
 	return string(body)
 }

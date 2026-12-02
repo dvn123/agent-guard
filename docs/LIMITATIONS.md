@@ -27,13 +27,25 @@ availability and host-contract risk.
 
 ## Host protocols
 
-- Claude Code pre hooks deny with exit 2. Post hooks must exit 0 with
+- Antigravity `PreInvocation` and `PreToolUse` return JSON decisions (`terminate`
+  and `deny`, respectively), and a failing hook blocks the call. Antigravity
+  `PostToolUse` does not receive normal tool output on stdin — only `toolCall`
+  and an optional `error` string on failed calls — so `PostToolUse` can redact
+  failed-call error text via `overwriteResult` but cannot inspect or redact
+  successful tool stdout.
+- Claude Code pre hooks deny with exit 2; `UserPromptSubmit` and
+  `UserPromptExpansion` return JSON `decision: "block"` (with
+  `suppressOriginalPrompt: true` on `UserPromptSubmit`). Post hooks exit 0 with
   `updatedToolOutput`; exit 2 alone leaves the original output visible.
   Structured built-in output must retain its original shape or Claude ignores
   the replacement. Agent Guard patches only detected spans in the original
   response clone and tests current Bash plus completed and background Agent
-  response shapes, including scanner-failure fallbacks. A future incompatible
-  host schema can still invalidate that contract.
+  response shapes, including scanner-failure fallbacks. `PostToolBatch` runs
+  once after each tool batch with the serialized `tool_response` the model is
+  about to receive, stopping the loop (`continue: false`) if a failed tool call
+  (which skips `PostToolUse`) or an ignored replacement still contains a secret.
+  Claude hooks set `onFailure: "block"` (requires Claude Code v2.1.295+). A
+  future incompatible host schema can still invalidate that contract.
 - Codex pre hooks deny with exit 2 and stderr. Codex post hooks use stderr as
   the replacement result on exit 2. The included TOML matches the Codex hook
   manual checked on 2026-07-27 and must be revalidated when that contract

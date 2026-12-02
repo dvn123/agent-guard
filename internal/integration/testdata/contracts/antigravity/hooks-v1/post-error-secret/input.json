@@ -1,0 +1,13 @@
+{
+  "hookEventName": "PostToolUse",
+  "conversationId": "conv-123",
+  "cwd": "/tmp/work",
+  "toolCall": {
+    "id": "toolu_01",
+    "name": "run_command",
+    "args": {
+      "CommandLine": "deploy.sh"
+    }
+  },
+  "error": "exit status 1\ntoken: __AGENT_GUARD_TEST_SECRET__\nfailed"
+}

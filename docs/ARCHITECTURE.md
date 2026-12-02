@@ -8,7 +8,7 @@ cmd/agent-guard
     ▼
 internal/cli ──► internal/core ──► embedded Betterleaks
     │
-    └─────────► internal/integration/{claude,codex,cursor,plugin}
+    └─────────► internal/integration/{antigravity,claude,codex,cursor,plugin}
                                       │
                                       ▼
                                native host protocol

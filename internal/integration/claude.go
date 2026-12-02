@@ -8,14 +8,48 @@ import (
 	"github.com/dvn123/agent-guard/internal/core"
 )
 
-// claudeAdapter denies pre-call input with exit 2. Post-call output must use
-// updatedToolOutput and exit 0 because a plain exit 2 leaves the original tool
-// output in Claude Code's transcript.
+// claudeAdapter renders Claude Code's native hook responses:
+//   - PreToolUse denies with exit 2 and stderr.
+//   - UserPromptSubmit blocks with JSON decision: "block" and
+//     suppressOriginalPrompt: true so the secret is not echoed back.
+//   - UserPromptExpansion blocks with JSON decision: "block".
+//   - PostToolUse rewrites tool output via updatedToolOutput and exit 0 because
+//     a plain exit 2 leaves the original output in Claude Code's transcript.
+//   - PostToolBatch stops the turn before the next model call with
+//     continue: false and decision: "block", catching failed tool calls (which
+//     skip PostToolUse) and any unredacted tool output.
 type claudeAdapter struct{}
 
 func (claudeAdapter) Emit(payload map[string]any, decision core.Decision) Output {
 	if !decision.Verdict.Block {
 		return Output{}
+	}
+	switch core.HookEventName(payload) {
+	case "UserPromptSubmit":
+		body, _ := json.Marshal(map[string]any{
+			"decision": "block",
+			"reason":   reason(decision),
+			"hookSpecificOutput": map[string]any{
+				"hookEventName":          "UserPromptSubmit",
+				"suppressOriginalPrompt": true,
+			},
+		})
+		return Output{Stdout: string(body) + "\n"}
+	case "UserPromptExpansion":
+		body, _ := json.Marshal(map[string]any{
+			"decision": "block",
+			"reason":   reason(decision),
+		})
+		return Output{Stdout: string(body) + "\n"}
+	case "PostToolBatch":
+		msg := reason(decision)
+		body, _ := json.Marshal(map[string]any{
+			"continue":   false,
+			"stopReason": msg,
+			"decision":   "block",
+			"reason":     msg,
+		})
+		return Output{Stdout: string(body) + "\n"}
 	}
 	if decision.Mode != "post" {
 		return Output{Stderr: reason(decision) + "\n", ExitCode: 2}

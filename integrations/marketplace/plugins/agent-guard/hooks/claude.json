@@ -1,13 +1,37 @@
 {
-  "description": "Agent Guard Pre/PostToolUse secret scanning via the stable launcher",
+  "description": "Agent Guard prompt, pre-tool, post-tool, and batch secret scanning via the stable launcher",
   "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c 'if [ -z \"${HOME:-}\" ]; then u=$(id -un) && case x$u in x|*[!A-Za-z0-9._-]*) exit 2;; esac && HOME=$(eval cd ~$u 2>/dev/null && pwd) || exit 2; export HOME; fi; exec \"$HOME/.config/agent-guard/run.sh\" --tool claude'",
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "UserPromptExpansion": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c 'if [ -z \"${HOME:-}\" ]; then u=$(id -un) && case x$u in x|*[!A-Za-z0-9._-]*) exit 2;; esac && HOME=$(eval cd ~$u 2>/dev/null && pwd) || exit 2; export HOME; fi; exec \"$HOME/.config/agent-guard/run.sh\" --tool claude'",
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "*",
         "hooks": [
           {
             "type": "command",
-            "command": "/bin/sh -c 'if [ -z \"${HOME:-}\" ]; then u=$(id -un) && case x$u in x|*[!A-Za-z0-9._-]*) exit 2;; esac && HOME=$(eval cd ~$u 2>/dev/null && pwd) || exit 2; export HOME; fi; exec \"$HOME/.config/agent-guard/run.sh\" --tool claude'"
+            "command": "/bin/sh -c 'if [ -z \"${HOME:-}\" ]; then u=$(id -un) && case x$u in x|*[!A-Za-z0-9._-]*) exit 2;; esac && HOME=$(eval cd ~$u 2>/dev/null && pwd) || exit 2; export HOME; fi; exec \"$HOME/.config/agent-guard/run.sh\" --tool claude'",
+            "onFailure": "block"
           }
         ]
       }
@@ -18,7 +42,19 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/bin/sh -c 'if [ -z \"${HOME:-}\" ]; then u=$(id -un) && case x$u in x|*[!A-Za-z0-9._-]*) exit 2;; esac && HOME=$(eval cd ~$u 2>/dev/null && pwd) || exit 2; export HOME; fi; exec \"$HOME/.config/agent-guard/run.sh\" --tool claude'"
+            "command": "/bin/sh -c 'if [ -z \"${HOME:-}\" ]; then u=$(id -un) && case x$u in x|*[!A-Za-z0-9._-]*) exit 2;; esac && HOME=$(eval cd ~$u 2>/dev/null && pwd) || exit 2; export HOME; fi; exec \"$HOME/.config/agent-guard/run.sh\" --tool claude'",
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "PostToolBatch": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c 'if [ -z \"${HOME:-}\" ]; then u=$(id -un) && case x$u in x|*[!A-Za-z0-9._-]*) exit 2;; esac && HOME=$(eval cd ~$u 2>/dev/null && pwd) || exit 2; export HOME; fi; exec \"$HOME/.config/agent-guard/run.sh\" --tool claude'",
+            "onFailure": "block"
           }
         ]
       }

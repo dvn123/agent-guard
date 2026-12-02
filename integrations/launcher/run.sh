@@ -39,21 +39,32 @@ TTL_MINUTES=480
 
 is_hook=false
 cursor_hook=false
+antigravity_hook=false
 if [ "${1:-}" = "--tool" ]; then
 	is_hook=true
 	[ "${2:-}" = "cursor" ] && cursor_hook=true
+	[ "${2:-}" = "antigravity" ] && antigravity_hook=true
 elif [ "${1:-}" = "hook" ] && [ "${2:-}" = "--tool" ]; then
 	is_hook=true
 	[ "${3:-}" = "cursor" ] && cursor_hook=true
+	[ "${3:-}" = "antigravity" ] && antigravity_hook=true
 fi
 
 if $is_hook && [ -e "$SENTINEL" ]; then
 	if [ -n "$(find "$SENTINEL" -mmin +$TTL_MINUTES 2>/dev/null)" ]; then
 		rm -f "$SENTINEL" 2>/dev/null || true
 	else
-		cat >/dev/null 2>&1 || true # drain the payload the hook harness wrote
-		if $cursor_hook; then
-			printf '%s\n' '{"permission":"allow"}'
+		if $antigravity_hook; then
+			payload=$(cat 2>/dev/null || true)
+			case "$payload" in
+			*'"PreToolUse"'*) printf '%s\n' '{"decision":"allow"}' ;;
+			*) printf '%s\n' '{}' ;;
+			esac
+		else
+			cat >/dev/null 2>&1 || true # drain the payload the hook harness wrote
+			if $cursor_hook; then
+				printf '%s\n' '{"permission":"allow"}'
+			fi
 		fi
 		exit 0
 	fi

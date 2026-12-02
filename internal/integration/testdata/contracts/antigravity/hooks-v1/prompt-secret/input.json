@@ -1,0 +1,7 @@
+{
+  "hookEventName": "PreInvocation",
+  "conversationId": "conv-123",
+  "cwd": "/tmp/work",
+  "invocationNum": 1,
+  "lastUserInput": "Please test with __AGENT_GUARD_TEST_SECRET__"
+}

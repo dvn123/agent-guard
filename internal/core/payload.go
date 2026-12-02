@@ -14,13 +14,13 @@ import (
 )
 
 var postOutputKeys = keySet(
-	"content", "message", "output", "result", "response",
+	"content", "error", "message", "output", "result", "response",
 	"stderr", "stdout", "text", "tooloutput", "toolresponse",
 )
 
 var postSkipKeys = keySet(
-	"arguments", "cmd", "command", "cwd", "input",
-	"parameters", "toolinput", "transcriptpath",
+	"arguments", "cmd", "command", "cwd", "input", "lastuserinput",
+	"parameters", "toolcall", "toolinput", "transcriptpath",
 )
 
 var preSkipKeys = keySet("transcriptpath")
@@ -37,14 +37,36 @@ func normalizedKey(key string) string {
 	return strings.ToLower(strings.ReplaceAll(key, "_", ""))
 }
 
-// toolInput selects the tool-call input from the hook payload. The key chain
+// toolInput selects the guarded input from the hook payload. The key chain
 // selects on key PRESENCE, not truthiness: an empty tool_input is a valid
 // selection and must not fall through to a later key.
 func toolInput(payload map[string]any) any {
+	switch HookEventName(payload) {
+	case "UserPromptSubmit", "UserPromptExpansion":
+		input := map[string]any{}
+		for _, key := range []string{"prompt", "command_args", "attachments"} {
+			if value, ok := payload[key]; ok {
+				input[key] = value
+			}
+		}
+		return input
+	case "PreInvocation":
+		if prompt, ok := payload["lastUserInput"]; ok {
+			return map[string]any{"lastUserInput": prompt}
+		}
+		return map[string]any{}
+	}
 	for _, key := range []string{"tool_input", "toolInput", "input", "arguments", "parameters"} {
 		if value, ok := payload[key]; ok {
 			return value
 		}
+	}
+	// Antigravity wraps tool arguments inside camelCase toolCall.args.
+	if call, ok := payload["toolCall"].(map[string]any); ok {
+		if args, ok := call["args"]; ok {
+			return args
+		}
+		return map[string]any{}
 	}
 	// Cursor's shell hooks have no tool_name concept at all — the hook is
 	// inherently shell-scoped and the command sits at the payload's top
@@ -124,10 +146,18 @@ func outputStrings(value any, out []string) []string {
 
 // postText is the post-scan input: the string leaves under recognized output
 // containers, falling back to the whole payload minus echoed-input keys when
-// that yields nothing.
+// that yields nothing. Events with a known envelope (PostToolBatch and
+// Antigravity's toolCall-based PostToolUse) never fall back to scanning host
+// metadata when their output fields are absent or empty.
 func postText(payload map[string]any) string {
 	if text := strings.Join(outputStrings(payload, nil), "\n"); text != "" {
 		return text
+	}
+	if HookEventName(payload) == "PostToolBatch" {
+		return ""
+	}
+	if _, hasToolCall := payload["toolCall"]; hasToolCall {
+		return ""
 	}
 	return strings.Join(walkStrings(payload, postSkipKeys, nil), "\n")
 }
@@ -141,15 +171,32 @@ func toolResponse(payload map[string]any) (any, bool) {
 	return nil, false
 }
 
+// HookEventName returns the event name from either snake_case or camelCase
+// hook payloads.
+func HookEventName(payload map[string]any) string {
+	event, _ := payload["hook_event_name"].(string)
+	camel, _ := payload["hookEventName"].(string)
+	return cmp.Or(event, camel)
+}
+
+// IsPromptEvent reports whether the payload is a user-prompt or invocation
+// gate rather than a tool-call hook.
+func IsPromptEvent(payload map[string]any) bool {
+	switch HookEventName(payload) {
+	case "UserPromptSubmit", "UserPromptExpansion", "PreInvocation":
+		return true
+	}
+	return false
+}
+
 // hookMode maps the event name to "pre"/"post"; "" means the event is not
 // guarded (SessionStart, Stop, ...) and the guard must exit 0, not block.
 func hookMode(payload map[string]any) string {
-	event, _ := payload["hook_event_name"].(string)
-	camel, _ := payload["hookEventName"].(string)
-	switch cmp.Or(event, camel) {
-	case "PreToolUse", "preToolUse", "beforeShellExecution", "beforeReadFile":
+	switch HookEventName(payload) {
+	case "PreToolUse", "preToolUse", "beforeShellExecution", "beforeReadFile",
+		"UserPromptSubmit", "UserPromptExpansion", "PreInvocation":
 		return "pre"
-	case "PostToolUse", "postToolUse", "afterShellExecution":
+	case "PostToolUse", "postToolUse", "afterShellExecution", "PostToolBatch":
 		return "post"
 	}
 	return ""

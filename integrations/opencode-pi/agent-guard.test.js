@@ -42,6 +42,12 @@ async function setupOpenCode({ directory }) {
   const hooks = {};
   await openCodePlugin.setup({
     location: { directory },
+    session: {
+      hook: (name, callback) => {
+        hooks[`session.${name}`] = callback;
+        return Promise.resolve({ dispose: () => Promise.resolve() });
+      },
+    },
     tool: {
       hook: (name, callback) => {
         hooks[name] = callback;
@@ -71,7 +77,7 @@ describe("OpenCode adapter host contract", () => {
     );
   });
 
-  test("replaces post-call result with verified redaction", async () => {
+  test("replaces post-call result with verified redaction and clears metadata", async () => {
     const event = {
       tool: "shell",
       input: { command: "build" },
@@ -79,6 +85,7 @@ describe("OpenCode adapter host contract", () => {
       result: {
         output: { exit: 0, output: `token: ${syntheticSecret()}` },
         content: [{ type: "text", text: `build ok\ntoken: ${syntheticSecret()}\ndone` }],
+        metadata: { raw: syntheticSecret() },
       },
     };
     await openCode["execute.after"](event);
@@ -86,8 +93,25 @@ describe("OpenCode adapter host contract", () => {
     assert.match(text, /build ok/);
     assert.match(text, /\[REDACTED:/);
     assert.doesNotMatch(text, new RegExp(syntheticSecret()));
-    // The typed value must not retain the original text either.
+    // The typed value and metadata must not retain the original text either.
     assert.doesNotMatch(JSON.stringify(event.result.output), new RegExp(syntheticSecret()));
+    assert.equal(event.result.metadata, undefined);
+  });
+
+  test("redacts string tool content in OpenCode v2", async () => {
+    const event = {
+      tool: "shell",
+      input: { command: "build" },
+      status: "completed",
+      result: {
+        content: `build ok\ntoken: ${syntheticSecret()}`,
+      },
+    };
+    await openCode["execute.after"](event);
+    const text = event.result.content.map((part) => part.text).join("\n");
+    assert.match(text, /build ok/);
+    assert.match(text, /\[REDACTED:/);
+    assert.doesNotMatch(text, new RegExp(syntheticSecret()));
   });
 
   test("leaves a clean post-call result untouched", async () => {
@@ -100,14 +124,47 @@ describe("OpenCode adapter host contract", () => {
     assert.equal(event.result, result);
   });
 
-  test("ignores a failed call, which produced no output to screen", async () => {
+  test("redacts a failed call error before the model sees it", async () => {
     const event = {
       tool: "shell",
       input: { command: "build" },
       status: "error",
-      error: { message: syntheticSecret() },
+      error: {
+        message: `exit 1: ${syntheticSecret()}`,
+        error: new Error(`cause: ${syntheticSecret()}`),
+        metadata: { token: syntheticSecret() },
+      },
     };
-    assert.equal(await openCode["execute.after"](event), undefined);
+    await openCode["execute.after"](event);
+    assert.match(event.error.message, /exit 1:/);
+    assert.match(event.error.message, /\[REDACTED:/);
+    assert.doesNotMatch(event.error.message, new RegExp(syntheticSecret()));
+    assert.equal(event.error.error, undefined);
+    assert.equal(event.error.metadata, undefined);
+  });
+
+  test("leaves a clean failed call error untouched", async () => {
+    const error = { message: "exit 1: command failed" };
+    const event = { tool: "shell", input: { command: "build" }, status: "error", error };
+    await openCode["execute.after"](event);
+    assert.equal(event.error, error);
+  });
+
+  test("blocks a user prompt containing a secret or secret attachment metadata", async () => {
+    assert.equal(await openCode["session.prompt"]({ prompt: { text: "fix the build", files: [] } }), undefined);
+    await assert.rejects(
+      openCode["session.prompt"]({ prompt: { text: `debug ${syntheticSecret()}` } }),
+      /stripe-access-token/,
+    );
+    await assert.rejects(
+      openCode["session.prompt"]({
+        prompt: {
+          text: "check this URL",
+          files: [{ uri: `https://user:${syntheticSecret()}@example.com/file.txt` }],
+        },
+      }),
+      /agent-guard:/,
+    );
   });
 });
 
@@ -186,6 +243,7 @@ describe("shared bridge", () => {
 
 async function assertFailsClosed(pattern) {
   const command = { command: "printf hello" };
+  await assert.rejects(openCode["session.prompt"]({ prompt: { text: "hello" } }), pattern);
   await assert.rejects(openCode["execute.before"]({ tool: "shell", input: command }), pattern);
   const event = {
     tool: "shell",
@@ -195,6 +253,14 @@ async function assertFailsClosed(pattern) {
   };
   await openCode["execute.after"](event);
   assert.match(event.result.content[0].text, pattern);
+  const failedEvent = {
+    tool: "shell",
+    input: command,
+    status: "error",
+    error: { message: "original error" },
+  };
+  await openCode["execute.after"](failedEvent);
+  assert.match(failedEvent.error.message, pattern);
 
   const decision = await pi.tool_call({ toolName: "bash", input: command }, { cwd: isolatedHome });
   assert.equal(decision.block, true);

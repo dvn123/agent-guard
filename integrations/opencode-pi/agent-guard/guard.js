@@ -34,6 +34,22 @@ export function createGuard(tool) {
     });
 
   return {
+    // Resolves to a reason when the user prompt must not proceed, undefined otherwise.
+    async promptBlockReason({ prompt, attachments, cwd }) {
+      let result;
+      try {
+        result = await run({
+          hook_event_name: "UserPromptSubmit",
+          prompt: prompt ?? "",
+          ...(attachments?.length ? { attachments } : {}),
+          cwd,
+        });
+      } catch (error) {
+        return `agent-guard: fail closed: ${error}`;
+      }
+      return result.code === 0 ? undefined : result.message || "agent-guard: blocked";
+    },
+
     // Resolves to a reason when the call must not run, undefined otherwise.
     async blockReason({ toolName, input, cwd }) {
       let result;
@@ -69,13 +85,34 @@ export function createGuard(tool) {
   };
 }
 
-// Both hosts return the text the model reads as content parts, beside a
-// structured value. Scan both, because a secret in either one has already
-// left the sandbox.
-export const resultText = (content, structured) =>
-  [
-    ...(content ?? []).filter((part) => part?.type === "text").map((part) => part.text),
-    typeof structured === "string" ? structured : structured === undefined ? "" : JSON.stringify(structured),
-  ]
+const serializeValue = (value) => {
+  if (value === undefined || value === null) return "";
+  if (typeof value === "string") return value;
+  if (value instanceof Error) return `${value.name}: ${value.message}`;
+  try {
+    return JSON.stringify(value) ?? "";
+  } catch {
+    return String(value);
+  }
+};
+
+// Both hosts return the text the model reads as content parts (or a plain
+// string in OpenCode v2), beside a structured value and optional metadata.
+// Scan all of them, because a secret in any field has left the sandbox.
+export const resultText = (content, structured, metadata) => {
+  const parts =
+    typeof content === "string"
+      ? [content]
+      : Array.isArray(content)
+        ? content.filter((part) => part?.type === "text").map((part) => part.text)
+        : [];
+  return [...parts, serializeValue(structured), serializeValue(metadata)].filter(Boolean).join("\n");
+};
+
+// OpenCode v2 failed tool calls carry a Tool.Error ({ message, error, metadata }).
+export const errorText = (err) => {
+  if (!err || typeof err !== "object") return serializeValue(err);
+  return [serializeValue(err.message), serializeValue(err.error), serializeValue(err.metadata)]
     .filter(Boolean)
     .join("\n");
+};

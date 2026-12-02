@@ -30,6 +30,7 @@ type Adapter interface {
 }
 
 var registry = []Metadata{
+	{ID: "antigravity", DisplayName: "Antigravity", ProtocolVersion: "hooks-v1", Adapter: antigravityAdapter{}},
 	{ID: "claude", DisplayName: "Claude Code", ProtocolVersion: "hooks-v1", Adapter: claudeAdapter{}},
 	{ID: "codex", DisplayName: "Codex", ProtocolVersion: "hooks-v1", Adapter: codexAdapter{}},
 	{ID: "cursor", DisplayName: "Cursor", ProtocolVersion: "hooks-v1", Adapter: cursorAdapter{}},

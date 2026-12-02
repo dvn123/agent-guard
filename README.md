@@ -5,10 +5,10 @@ hook events. It scans guarded tool input before execution and tool output
 before the model consumes it, using an embedded Betterleaks ruleset and one
 additional authenticated-URL rule.
 
-The project supports Claude Code, Codex, Cursor, OpenCode, and Pi without sharing
-their protocol logic. A stable launcher normalizes failures and provides an
-eight-hour human-controlled disable sentinel; the staged installer preserves
-the last-known-good binary.
+The project supports Antigravity, Claude Code, Codex, Cursor, OpenCode, and Pi
+without sharing their protocol logic. A stable launcher normalizes failures and
+provides an eight-hour human-controlled disable sentinel; the staged installer
+preserves the last-known-good binary.
 
 ## Security contract
 

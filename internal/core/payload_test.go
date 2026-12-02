@@ -143,9 +143,13 @@ func TestHookModeMapsEventsAcrossTools(t *testing.T) {
 		"preToolUse":           "pre",
 		"beforeShellExecution": "pre",
 		"beforeReadFile":       "pre",
+		"UserPromptSubmit":     "pre",
+		"UserPromptExpansion":  "pre",
+		"PreInvocation":        "pre",
 		"PostToolUse":          "post",
 		"postToolUse":          "post",
 		"afterShellExecution":  "post",
+		"PostToolBatch":        "post",
 		"SessionStart":         "",
 		"Stop":                 "",
 		"":                     "",
@@ -159,9 +163,132 @@ func TestHookModeMapsEventsAcrossTools(t *testing.T) {
 }
 
 func TestHookModeReadsCamelCaseEventName(t *testing.T) {
-	// Cursor's payload uses hookEventName, not hook_event_name.
-	got := hookMode(map[string]any{"hookEventName": "beforeShellExecution"})
-	if got != "pre" {
-		t.Fatalf("hookMode(camelCase) = %q, want pre", got)
+	// Cursor and Antigravity payloads use hookEventName, not hook_event_name.
+	for event, want := range map[string]string{
+		"beforeShellExecution": "pre",
+		"PreInvocation":        "pre",
+		"PreToolUse":           "pre",
+		"PostToolUse":          "post",
+	} {
+		got := hookMode(map[string]any{"hookEventName": event})
+		if got != want {
+			t.Fatalf("hookMode(camelCase %q) = %q, want %q", event, got, want)
+		}
 	}
+}
+
+func TestPreTextHandlesPromptAndAntigravityPayloads(t *testing.T) {
+	t.Run("UserPromptSubmit", func(t *testing.T) {
+		payload := map[string]any{
+			"hook_event_name": "UserPromptSubmit",
+			"prompt":          "use this token",
+			"transcript_path": "/ignored/path",
+		}
+		text := preText(payload)
+		if text != "use this token" {
+			t.Fatalf("preText = %q, want prompt text only", text)
+		}
+	})
+
+	t.Run("UserPromptExpansion", func(t *testing.T) {
+		payload := map[string]any{
+			"hook_event_name": "UserPromptExpansion",
+			"command_args":    "secret-arg",
+			"prompt":          "/deploy secret-arg",
+		}
+		text := preText(payload)
+		if !strings.Contains(text, "secret-arg") || !strings.Contains(text, "/deploy secret-arg") {
+			t.Fatalf("preText = %q, want command_args and prompt", text)
+		}
+	})
+
+	t.Run("AntigravityPreInvocation", func(t *testing.T) {
+		payload := map[string]any{
+			"hookEventName":  "PreInvocation",
+			"lastUserInput":  "check my key",
+			"transcriptPath": "/ignored/transcript.jsonl",
+		}
+		if text := preText(payload); text != "check my key" {
+			t.Fatalf("preText = %q, want lastUserInput only", text)
+		}
+	})
+
+	t.Run("AntigravityPreToolUse", func(t *testing.T) {
+		payload := map[string]any{
+			"hookEventName": "PreToolUse",
+			"lastUserInput": "user prompt must not leak into tool scan",
+			"toolCall": map[string]any{
+				"id":   "toolu_01",
+				"name": "run_command",
+				"args": map[string]any{"CommandLine": "echo hello"},
+			},
+		}
+		if text := preText(payload); text != "echo hello" {
+			t.Fatalf("preText = %q, want toolCall.args only", text)
+		}
+	})
+}
+
+func TestPostTextHandlesPostToolBatchAndAntigravityPostToolUse(t *testing.T) {
+	t.Run("PostToolBatchScansResponsesOnly", func(t *testing.T) {
+		payload := map[string]any{
+			"hook_event_name": "PostToolBatch",
+			"session_id":      "sess-1",
+			"tool_calls": []any{
+				map[string]any{
+					"tool_name":     "Bash",
+					"tool_input":    map[string]any{"command": "echo ignored-input"},
+					"tool_response": "Exit code 1\nleaked-error-body",
+				},
+			},
+		}
+		text := postText(payload)
+		if strings.Contains(text, "ignored-input") {
+			t.Fatalf("postText(%q) leaked tool_input", text)
+		}
+		if !strings.Contains(text, "leaked-error-body") {
+			t.Fatalf("postText(%q) missed tool_response", text)
+		}
+	})
+
+	t.Run("PostToolBatchEmptyResponsesDoNotFallBackToMetadata", func(t *testing.T) {
+		payload := map[string]any{
+			"hook_event_name": "PostToolBatch",
+			"session_id":      "sess-1",
+			"tool_calls":      []any{map[string]any{"tool_name": "Bash", "tool_response": ""}},
+		}
+		if text := postText(payload); text != "" {
+			t.Fatalf("postText = %q, want empty string", text)
+		}
+	})
+
+	t.Run("AntigravityPostToolUseScansErrorOnly", func(t *testing.T) {
+		withErr := map[string]any{
+			"hookEventName": "PostToolUse",
+			"lastUserInput": "ignored prompt",
+			"toolCall": map[string]any{
+				"id":   "toolu_01",
+				"name": "run_command",
+				"args": map[string]any{"CommandLine": "ignored cmd"},
+			},
+			"error": "exit status 1: leaked-err",
+		}
+		if text := postText(withErr); text != "exit status 1: leaked-err" {
+			t.Fatalf("postText(with error) = %q", text)
+		}
+
+		noErr := map[string]any{
+			"hookEventName":  "PostToolUse",
+			"conversationId": "conv-123",
+			"lastUserInput":  "ignored prompt",
+			"toolCall": map[string]any{
+				"id":   "toolu_01",
+				"name": "run_command",
+				"args": map[string]any{"CommandLine": "ignored cmd"},
+			},
+		}
+		if text := postText(noErr); text != "" {
+			t.Fatalf("postText(without error) = %q, want empty string", text)
+		}
+	})
 }

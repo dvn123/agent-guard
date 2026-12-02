@@ -1,0 +1,17 @@
+{
+  "session_id": "abc123",
+  "transcript_path": "/Users/example/.claude/projects/demo/session.jsonl",
+  "cwd": "/tmp/work",
+  "permission_mode": "default",
+  "hook_event_name": "PostToolBatch",
+  "tool_calls": [
+    {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "deploy.sh"
+      },
+      "tool_use_id": "toolu_01",
+      "tool_response": "Exit code 1\nError using __AGENT_GUARD_TEST_SECRET__"
+    }
+  ]
+}

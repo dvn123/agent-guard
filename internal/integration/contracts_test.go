@@ -14,20 +14,25 @@ import (
 )
 
 type hostContract struct {
-	Tool                string `json:"tool"`
-	Mode                string `json:"mode"`
-	HostContract        string `json:"host_contract"`
-	FixtureSource       string `json:"fixture_source"`
-	ContractSource      string `json:"contract_source"`
-	SourceCheckedAt     string `json:"source_checked_at"`
-	HostVersion         string `json:"host_version"`
-	ContainsSecret      bool   `json:"contains_secret"`
-	ExpectedExit        int    `json:"expected_exit"`
-	ExpectedStderr      string `json:"expected_stderr"`
-	ExpectedPermission  string `json:"expected_permission"`
-	ExpectUpdatedOutput bool   `json:"expect_updated_output"`
-	RedactsSecret       bool   `json:"redacts_secret"`
-	Preserves           string `json:"preserves"`
+	Tool                  string `json:"tool"`
+	Mode                  string `json:"mode"`
+	HostContract          string `json:"host_contract"`
+	FixtureSource         string `json:"fixture_source"`
+	ContractSource        string `json:"contract_source"`
+	SourceCheckedAt       string `json:"source_checked_at"`
+	HostVersion           string `json:"host_version"`
+	ContainsSecret        bool   `json:"contains_secret"`
+	ExpectedExit          int    `json:"expected_exit"`
+	ExpectedStderr        string `json:"expected_stderr"`
+	ExpectedPermission    string `json:"expected_permission"`
+	ExpectedDecision      string `json:"expected_decision"`
+	ExpectedTermination   string `json:"expected_termination"`
+	ExpectUpdatedOutput   bool   `json:"expect_updated_output"`
+	ExpectOverwriteResult bool   `json:"expect_overwrite_result"`
+	ExpectSuppressPrompt  bool   `json:"expect_suppress_prompt"`
+	ExpectStopContinue    bool   `json:"expect_stop_continue"`
+	RedactsSecret         bool   `json:"redacts_secret"`
+	Preserves             string `json:"preserves"`
 }
 
 func TestVersionedHostContracts(t *testing.T) {
@@ -87,7 +92,14 @@ func TestVersionedHostContracts(t *testing.T) {
 			}
 
 			delivered := output.Stderr
-			if contract.ExpectedPermission != "" || contract.ExpectUpdatedOutput {
+			needsJSON := contract.ExpectedPermission != "" ||
+				contract.ExpectedDecision != "" ||
+				contract.ExpectedTermination != "" ||
+				contract.ExpectUpdatedOutput ||
+				contract.ExpectOverwriteResult ||
+				contract.ExpectSuppressPrompt ||
+				contract.ExpectStopContinue
+			if needsJSON {
 				var body map[string]any
 				if err := json.Unmarshal([]byte(output.Stdout), &body); err != nil {
 					t.Fatalf("stdout is not JSON: %v (%q)", err, output.Stdout)
@@ -96,6 +108,34 @@ func TestVersionedHostContracts(t *testing.T) {
 					if got := body["permission"]; got != contract.ExpectedPermission {
 						t.Errorf("permission = %v, want %q", got, contract.ExpectedPermission)
 					}
+				}
+				if contract.ExpectedDecision != "" {
+					if got := body["decision"]; got != contract.ExpectedDecision {
+						t.Errorf("decision = %v, want %q", got, contract.ExpectedDecision)
+					}
+				}
+				if contract.ExpectedTermination != "" {
+					if got := body["terminationBehavior"]; got != contract.ExpectedTermination {
+						t.Errorf("terminationBehavior = %v, want %q", got, contract.ExpectedTermination)
+					}
+				}
+				if contract.ExpectStopContinue {
+					if cont, ok := body["continue"].(bool); !ok || cont {
+						t.Errorf("continue = %#v, want false", body["continue"])
+					}
+				}
+				if contract.ExpectSuppressPrompt {
+					specific, ok := body["hookSpecificOutput"].(map[string]any)
+					if !ok || specific["suppressOriginalPrompt"] != true {
+						t.Errorf("hookSpecificOutput = %#v, want suppressOriginalPrompt=true", body["hookSpecificOutput"])
+					}
+				}
+				if contract.ExpectOverwriteResult {
+					overwritten, ok := body["overwriteResult"].(string)
+					if !ok || overwritten == "" {
+						t.Fatalf("overwriteResult = %#v, want non-empty string", body["overwriteResult"])
+					}
+					delivered = overwritten
 				}
 				if contract.ExpectUpdatedOutput {
 					specific, ok := body["hookSpecificOutput"].(map[string]any)
@@ -126,8 +166,8 @@ func TestVersionedHostContracts(t *testing.T) {
 
 func TestRegistryHasOneAdapterPerSupportedHost(t *testing.T) {
 	entries := All()
-	if len(entries) != 5 {
-		t.Fatalf("registry has %d entries, want 5", len(entries))
+	if len(entries) != 6 {
+		t.Fatalf("registry has %d entries, want 6", len(entries))
 	}
 	seen := map[string]bool{}
 	for _, entry := range entries {

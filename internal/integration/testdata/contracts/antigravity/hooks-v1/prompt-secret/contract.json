@@ -1,0 +1,12 @@
+{
+  "tool": "antigravity",
+  "mode": "pre",
+  "host_contract": "Antigravity hooks v1",
+  "fixture_source": "agy-customizations/docs/hooks.md (Antigravity CLI 1.5.22)",
+  "contract_source": "https://antigravity.google/docs/hooks",
+  "source_checked_at": "2026-12-02",
+  "host_version": "Antigravity CLI 1.5.22",
+  "contains_secret": true,
+  "expected_exit": 0,
+  "expected_termination": "terminate"
+}

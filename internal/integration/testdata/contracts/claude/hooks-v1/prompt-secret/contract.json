@@ -1,0 +1,13 @@
+{
+  "tool": "claude",
+  "mode": "pre",
+  "host_contract": "Claude Code hooks v1",
+  "fixture_source": "code.claude.com/docs/en/hooks.md (Claude Code 2.1.334)",
+  "contract_source": "https://code.claude.com/docs/en/hooks",
+  "source_checked_at": "2026-12-02",
+  "host_version": "Claude Code 2.1.334",
+  "contains_secret": true,
+  "expected_exit": 0,
+  "expected_decision": "block",
+  "expect_suppress_prompt": true
+}

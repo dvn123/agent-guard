@@ -67,8 +67,12 @@ func (g *Guard) Review(payload map[string]any, mode string, allowed map[string]s
 		if err != nil {
 			decision.Verdict = block(fmt.Sprintf("fail closed: scan deadline exceeded: %v", err))
 		} else if len(findings) > 0 {
+			subject := "tool input"
+			if IsPromptEvent(payload) {
+				subject = "prompt"
+			}
 			decision.Verdict = block(
-				fmt.Sprintf("tool input contains a likely secret value (%s)", findingSummary(findings[0])),
+				fmt.Sprintf("%s contains a likely secret value (%s)", subject, findingSummary(findings[0])),
 			)
 		}
 		return decision

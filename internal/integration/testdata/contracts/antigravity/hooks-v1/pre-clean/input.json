@@ -1,0 +1,12 @@
+{
+  "hookEventName": "PreToolUse",
+  "conversationId": "conv-123",
+  "cwd": "/tmp/work",
+  "toolCall": {
+    "id": "toolu_01",
+    "name": "run_command",
+    "args": {
+      "CommandLine": "printf hello"
+    }
+  }
+}

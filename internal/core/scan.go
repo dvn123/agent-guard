@@ -378,10 +378,10 @@ func replaceStringLeaves(value any, replacements []string, index *int) any {
 	}
 }
 
-// loadAllowlist reads the human-maintained allow-key file, one key per line,
+// LoadAllowlist reads the human-maintained allow-key file, one key per line,
 // blank lines and #-comments ignored. A missing file is not an error (the
 // common case: no false positives vetted yet).
-func loadAllowlist(path string) (map[string]struct{}, error) {
+func LoadAllowlist(path string) (map[string]struct{}, error) {
 	allowed := map[string]struct{}{}
 	file, err := os.Open(path)
 	if err != nil {
@@ -403,20 +403,11 @@ func loadAllowlist(path string) (map[string]struct{}, error) {
 	return allowed, scanner.Err()
 }
 
-func defaultAllowlistPath() string {
+// DefaultAllowlistPath returns the fixed per-user allowlist path.
+func DefaultAllowlistPath() string {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return ""
 	}
 	return filepath.Join(home, ".config", "agent-guard", "allow")
-}
-
-// LoadAllowlist reads the human-maintained allow-key file.
-func LoadAllowlist(path string) (map[string]struct{}, error) {
-	return loadAllowlist(path)
-}
-
-// DefaultAllowlistPath returns the fixed per-user allowlist path.
-func DefaultAllowlistPath() string {
-	return defaultAllowlistPath()
 }

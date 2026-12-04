@@ -22,7 +22,7 @@ or coding-agent automation.
 - `internal/core`: host-independent policy and scanner behavior
 - `internal/cli`: commands, streams, and diagnostics
 - `internal/integration`: thin native host adapters and versioned fixtures
-- `integrations`: launcher, host plugins, Cursor hooks, and the OpenCode and Pi bridge
+- `integrations`: launcher, host plugins, and the OpenCode and Pi bridge
 - `tests/blackbox`: launcher-mediated subprocess coverage
 - `scripts`: install, verification, build, and human recovery primitives
 
@@ -32,7 +32,7 @@ Run:
 
 ```sh
 go test -count=1 ./...
-go tool govulncheck ./...
+go run -mod=mod golang.org/x/vuln/cmd/govulncheck@v1.6.0 ./...
 scripts/test-integrations.sh
 scripts/build-all.sh ./dist/builds
 ```

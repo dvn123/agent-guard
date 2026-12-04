@@ -42,11 +42,6 @@ func ParsePayload(raw []byte) (map[string]any, error) {
 	return payload, nil
 }
 
-// HookMode returns pre, post, or an empty string for an unguarded event.
-func HookMode(payload map[string]any) string {
-	return hookMode(payload)
-}
-
 // Review applies the host-independent guard policy. Any scanner panic becomes
 // a blocking decision so a host adapter can still render its native protocol.
 func (g *Guard) Review(payload map[string]any, mode string, allowed map[string]struct{}) (decision Decision) {

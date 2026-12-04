@@ -50,24 +50,6 @@ availability and host-contract risk.
   the replacement result on exit 2. The included TOML matches the Codex hook
   manual checked on 2026-07-27 and must be revalidated when that contract
   changes.
-- Cursor pre hooks can return explicit allow or deny JSON. Cursor
-  `afterShellExecution` is observational, so Agent Guard can warn but cannot
-  retract output already delivered to the model.
-- The shipped Cursor hooks guard `beforeShellExecution` and
-  `beforeReadFile`; it does not register generic `preToolUse` or
-  `beforeMCPExecution`. MCP calls and other Cursor tools are therefore outside
-  Agent Guard's boundary.
-- Cursor has an acknowledged `beforeReadFile` bypass when the target file is
-  already open in the editor: the renderer reads its in-memory buffer without
-  reaching the hook layer. Use `.cursorignore` and Cursor permissions as the
-  complementary sensitive-file boundary. See the
-  [upstream acknowledgement](https://forum.cursor.com/t/beforefileread-hook-not-invoked-if-file-is-open/161031).
-- Cursor has an acknowledged race in which a fast-exiting command hook's
-  stdout can be partially or completely dropped, including a pre-tool deny.
-  Concurrent shell calls widen the window. A short exit delay is only a
-  mitigation, not a hard guarantee, so Cursor's built-in command controls must
-  remain the primary hard-enforcement layer until the host fixes the race. See
-  the [upstream acknowledgement](https://forum.cursor.com/t/race-condition-silently-disables-hooks-that-exit-quickly/165818/7).
 - OpenCode and Pi use a JavaScript adapter: under Bun in the OpenCode CLI,
   Electron's Node runtime in OpenCode Desktop, and Pi's own runtime. Pre
   failures block the call; post failures replace the tool result. A breaking

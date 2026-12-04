@@ -128,7 +128,6 @@ func TestHookCommandsResolveHomeSafely(t *testing.T) {
 		"integrations/antigravity/hooks.json",
 		"integrations/marketplace/plugins/agent-guard/hooks/claude.json",
 		"integrations/marketplace/plugins/agent-guard/hooks/codex.json",
-		"integrations/cursor/hooks.json",
 	}
 	current, err := user.Current()
 	if err != nil {
@@ -194,17 +193,6 @@ func TestLauncherDisableSentinelAndExpiry(t *testing.T) {
 		got := runLauncher(t, home, []string{"--tool", "codex"}, secretPrePayload())
 		if got.exitCode != 0 {
 			t.Fatalf("active sentinel exit = %d, want 0", got.exitCode)
-		}
-	})
-
-	t.Run("cursor-active", func(t *testing.T) {
-		home := newHome(t, false)
-		writeExecutable(t, filepath.Join(home, ".local/bin/agent-guard"), "#!/bin/sh\nexit 2\n")
-		writeFile(t, filepath.Join(home, ".config/agent-guard/disabled"), "")
-		got := runLauncher(t, home, []string{"--tool", "cursor"}, secretPrePayload())
-		var body map[string]string
-		if got.exitCode != 0 || json.Unmarshal([]byte(got.stdout), &body) != nil || body["permission"] != "allow" {
-			t.Fatalf("Cursor disabled result = (%d, %q, %q)", got.exitCode, got.stdout, got.stderr)
 		}
 	})
 
@@ -303,7 +291,7 @@ func TestRealScannerContractsThroughLauncher(t *testing.T) {
 
 func TestPreBlockMatrixThroughLauncher(t *testing.T) {
 	home := newHome(t, true)
-	for _, tool := range []string{"antigravity", "claude", "codex", "cursor", "opencode"} {
+	for _, tool := range []string{"antigravity", "claude", "codex", "opencode"} {
 		t.Run(tool, func(t *testing.T) {
 			payload := secretPrePayload()
 			if tool == "antigravity" {
@@ -315,11 +303,6 @@ func TestPreBlockMatrixThroughLauncher(t *testing.T) {
 				var body map[string]string
 				if got.exitCode != 0 || json.Unmarshal([]byte(got.stdout), &body) != nil || body["decision"] != "deny" || !strings.Contains(body["reason"], "stripe-access-token") {
 					t.Fatalf("Antigravity denial = %#v", got)
-				}
-			case "cursor":
-				var body map[string]string
-				if got.exitCode != 0 || json.Unmarshal([]byte(got.stdout), &body) != nil || body["permission"] != "deny" {
-					t.Fatalf("Cursor denial = %#v", got)
 				}
 			default:
 				if got.exitCode != 2 || !strings.Contains(got.stderr, "stripe-access-token") {
@@ -379,7 +362,7 @@ func TestPromptAndBatchGuardsThroughLauncher(t *testing.T) {
 func TestPostRedactionMatrixThroughLauncher(t *testing.T) {
 	home := newHome(t, true)
 	secret := syntheticSecret()
-	for _, tool := range []string{"antigravity", "claude", "codex", "cursor", "opencode"} {
+	for _, tool := range []string{"antigravity", "claude", "codex", "opencode"} {
 		t.Run(tool, func(t *testing.T) {
 			payload := secretPostPayload()
 			if tool == "antigravity" {
@@ -406,10 +389,6 @@ func TestPostRedactionMatrixThroughLauncher(t *testing.T) {
 				}
 				if strings.Contains(string(replacement), secret) || !strings.Contains(string(replacement), "build ok") {
 					t.Fatalf("Claude replacement = %q", replacement)
-				}
-			case "cursor":
-				if got.exitCode != 0 || !strings.Contains(got.stderr, "stripe-access-token") {
-					t.Fatalf("Cursor post result = %#v", got)
 				}
 			default:
 				if got.exitCode != 2 || strings.Contains(got.stderr, secret) || !strings.Contains(got.stderr, "build ok") {
@@ -503,7 +482,6 @@ func TestInstallerIsAtomicAndDoesNotMergeHostConfig(t *testing.T) {
 	for _, path := range []string{
 		".claude",
 		".codex",
-		".cursor",
 		".config/opencode",
 	} {
 		if _, err := os.Stat(filepath.Join(home, path)); !os.IsNotExist(err) {

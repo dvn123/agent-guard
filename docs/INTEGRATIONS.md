@@ -8,12 +8,11 @@ adapter, on the latest host release:
 | Antigravity | `integrations/antigravity/hooks.json` | `PreToolUse` allow/deny JSON; `PreInvocation` terminates with user `errorMessage` | `PostToolUse` `overwriteResult` on failed-call `error` (no normal stdout on stdin) |
 | Claude Code | `integrations/marketplace/` | `PreToolUse` exit 2; `UserPromptSubmit` / `UserPromptExpansion` JSON block (`suppressOriginalPrompt`) | `PostToolUse` exit 0 with `updatedToolOutput`; `PostToolBatch` stops turn (`continue: false`) on unredacted/failed output |
 | Codex | `integrations/marketplace/` | exit 2 and stderr deny | exit 2; stderr becomes replacement |
-| Cursor | `integrations/cursor/hooks.json` | shell/file-read allow/deny JSON | shell-output warning only |
 | OpenCode | `integrations/opencode-pi/agent-guard/` | plugin throws on prompt or tool denial | plugin replaces completed result (and clears metadata) or failed `error` |
 | Pi | `integrations/opencode-pi/agent-guard/` | extension returns `block` | extension replaces the content |
 
 Do not overwrite generated or unrelated configuration. Preserve existing hooks,
-features, plugins, and host-specific settings while merging the Cursor file.
+features, plugins, and host-specific settings while merging an adapter file.
 
 ## Stable entrypoint
 
@@ -53,11 +52,6 @@ Codex skips plugin-bundled hooks until you review and trust them with `/hooks`.
 Do not bypass that review with `--dangerously-bypass-hook-trust` for Agent
 Guard.
 
-Cursor's "Include Third-Party Plugins, Skills, and Other Configs" setting,
-which is on by default, also loads enabled Claude Code plugins, and their
-hooks would run in Cursor with Claude's protocol. Turn it off in Cursor
-Settings when both hosts are configured.
-
 ## Antigravity
 
 Merge the top-level `"agent-guard"` entry from `integrations/antigravity/hooks.json`
@@ -68,14 +62,6 @@ runs on a finding; `PreToolUse` returns `{"decision":"allow"|"deny"}` for
 `toolCall.args`; `PostToolUse` scans `error` on failed calls and emits
 `{"overwriteResult":"..."}` (Antigravity does not pass normal tool stdout to
 `PostToolUse`).
-
-## Cursor
-
-Merge `integrations/cursor/hooks.json` into `~/.cursor/hooks.json`, appending
-to any event that already has hooks. Desktop and the Agent CLI both load that
-file, while the CLI does not load `~/.cursor/plugins/local`, so a plugin would
-reach Desktop alone. The pre hooks set `failClosed: true`. Cursor's post hook
-cannot replace output, so a finding produces a warning only.
 
 ## OpenCode and Pi
 

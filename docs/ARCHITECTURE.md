@@ -8,7 +8,7 @@ cmd/agent-guard
     ▼
 internal/cli ──► internal/core ──► embedded Betterleaks
     │
-    └─────────► internal/integration/{antigravity,claude,codex,cursor,plugin}
+    └─────────► internal/integration/{antigravity,claude,codex,plugin}
                                       │
                                       ▼
                                native host protocol
@@ -102,4 +102,4 @@ the cutover. Moving the launcher first is backward-compatible; failure to move
 the candidate binary leaves the last-known-good binary in place.
 
 Host configuration ownership remains outside this project. Installer code does
-not parse or merge generated Claude, Codex, Cursor, OpenCode, or Pi configuration.
+not parse or merge generated Claude, Codex, OpenCode, or Pi configuration.

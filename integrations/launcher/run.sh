@@ -12,7 +12,7 @@
 # scripts/. The disabled sentinel expires after eight hours so forgotten
 # break-glass state cannot disable hooks permanently.
 
-# Cursor's GUI hook process may omit HOME. Resolve it from the user database
+# A GUI hook process may omit HOME. Resolve it from the user database
 # before deriving paths; other clients keep their existing HOME unchanged.
 # POSIX leaves a bare `~` unspecified without HOME (dash keeps it empty), but
 # `~name` reads the user database in every sh; eval needs a plain login name.
@@ -38,15 +38,12 @@ BIN="$HOME/.local/bin/agent-guard"
 TTL_MINUTES=480
 
 is_hook=false
-cursor_hook=false
 antigravity_hook=false
 if [ "${1:-}" = "--tool" ]; then
 	is_hook=true
-	[ "${2:-}" = "cursor" ] && cursor_hook=true
 	[ "${2:-}" = "antigravity" ] && antigravity_hook=true
 elif [ "${1:-}" = "hook" ] && [ "${2:-}" = "--tool" ]; then
 	is_hook=true
-	[ "${3:-}" = "cursor" ] && cursor_hook=true
 	[ "${3:-}" = "antigravity" ] && antigravity_hook=true
 fi
 
@@ -62,9 +59,6 @@ if $is_hook && [ -e "$SENTINEL" ]; then
 			esac
 		else
 			cat >/dev/null 2>&1 || true # drain the payload the hook harness wrote
-			if $cursor_hook; then
-				printf '%s\n' '{"permission":"allow"}'
-			fi
 		fi
 		exit 0
 	fi

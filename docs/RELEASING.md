@@ -16,7 +16,9 @@ vendored dependency licenses, and include both in the release archive.
 - Module path: `github.com/dvn123/agent-guard`
 - Go language version: 1.26
 - Go toolchain: 1.26.10
-- Vulnerability scanner: `govulncheck` 1.6.0 as a vendored Go tool
+- Vulnerability scanner: `govulncheck` 1.6.0, fetched by `go run` at that exact
+  version and verified against the Go checksum database; it is not part of
+  the build's dependency tree
 - Dependencies: exact versions in `go.mod` and `go.sum`
 - Build dependency tree: checked-in `vendor/`
 - OpenCode Desktop test runtime: Node 26.5.1
@@ -37,7 +39,7 @@ Run from a clean checkout:
 ```sh
 GOTOOLCHAIN=local go mod verify
 GOTOOLCHAIN=local go test -mod=vendor -count=1 ./...
-GOTOOLCHAIN=local GOFLAGS=-mod=vendor go tool govulncheck ./...
+GOTOOLCHAIN=local GOFLAGS=-mod=vendor go run -mod=mod golang.org/x/vuln/cmd/govulncheck@v1.6.0 ./...
 scripts/test-integrations.sh
 scripts/build-all.sh ./dist/builds
 mise x goreleaser@2.17.1 -- goreleaser check

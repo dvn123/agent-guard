@@ -39,7 +39,7 @@ jobs:
         env:
           GOFLAGS: -mod=vendor
           GOTOOLCHAIN: local
-        run: go tool govulncheck ./...
+        run: go run -mod=mod golang.org/x/vuln/cmd/govulncheck@v1.6.0 ./...
 
       - name: Set up Node for the OpenCode Desktop contract
         if: runner.os == 'Linux'

@@ -68,21 +68,6 @@ func toolInput(payload map[string]any) any {
 		}
 		return map[string]any{}
 	}
-	// Cursor's shell hooks have no tool_name concept at all — the hook is
-	// inherently shell-scoped and the command sits at the payload's top
-	// level; its beforeReadFile likewise carries top-level file_path/content.
-	if command, ok := payload["command"].(string); ok {
-		return map[string]any{"command": command}
-	}
-	if _, ok := payload["file_path"].(string); ok {
-		input := map[string]any{}
-		for _, key := range []string{"file_path", "content"} {
-			if value, ok := payload[key]; ok {
-				input[key] = value
-			}
-		}
-		return input
-	}
 	return map[string]any{}
 }
 
@@ -189,14 +174,14 @@ func IsPromptEvent(payload map[string]any) bool {
 	return false
 }
 
-// hookMode maps the event name to "pre"/"post"; "" means the event is not
+// HookMode maps the event name to "pre"/"post"; "" means the event is not
 // guarded (SessionStart, Stop, ...) and the guard must exit 0, not block.
-func hookMode(payload map[string]any) string {
+func HookMode(payload map[string]any) string {
 	switch HookEventName(payload) {
-	case "PreToolUse", "preToolUse", "beforeShellExecution", "beforeReadFile",
+	case "PreToolUse", "preToolUse",
 		"UserPromptSubmit", "UserPromptExpansion", "PreInvocation":
 		return "pre"
-	case "PostToolUse", "postToolUse", "afterShellExecution", "PostToolBatch":
+	case "PostToolUse", "postToolUse", "PostToolBatch":
 		return "post"
 	}
 	return ""

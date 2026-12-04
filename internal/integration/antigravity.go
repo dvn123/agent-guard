@@ -14,8 +14,7 @@ import (
 type antigravityAdapter struct{}
 
 func (antigravityAdapter) Emit(payload map[string]any, decision core.Decision) Output {
-	switch core.HookEventName(payload) {
-	case "PreInvocation":
+	if core.HookEventName(payload) == "PreInvocation" {
 		if !decision.Verdict.Block {
 			return Output{Stdout: "{}\n"}
 		}
@@ -24,14 +23,6 @@ func (antigravityAdapter) Emit(payload map[string]any, decision core.Decision) O
 				{"errorMessage": map[string]string{"userMessage": reason(decision)}},
 			},
 			"terminationBehavior": "terminate",
-		})
-		return Output{Stdout: string(body) + "\n"}
-	case "PostToolUse":
-		if !decision.Verdict.Block {
-			return Output{Stdout: "{}\n"}
-		}
-		body, _ := json.Marshal(map[string]string{
-			"overwriteResult": replacement(decision),
 		})
 		return Output{Stdout: string(body) + "\n"}
 	}

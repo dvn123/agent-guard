@@ -31,24 +31,6 @@ func TestToolInputKeyChainPriority(t *testing.T) {
 	}
 }
 
-func TestToolInputCursorFlatShellPayload(t *testing.T) {
-	// Cursor's beforeShellExecution has no tool_name concept; the command
-	// sits at the payload's top level.
-	payload := map[string]any{"hook_event_name": "beforeShellExecution", "command": "cat secrets.env", "cwd": "/tmp"}
-	got := toolInput(payload).(map[string]any)
-	if got["command"] != "cat secrets.env" {
-		t.Fatalf("toolInput = %#v, want flat command captured", got)
-	}
-}
-
-func TestToolInputCursorFlatReadPayload(t *testing.T) {
-	payload := map[string]any{"hook_event_name": "beforeReadFile", "file_path": "/tmp/notes.txt", "content": "key=abc"}
-	got := toolInput(payload).(map[string]any)
-	if got["file_path"] != "/tmp/notes.txt" || got["content"] != "key=abc" {
-		t.Fatalf("toolInput = %#v, want file_path+content captured", got)
-	}
-}
-
 func TestToolInputEmptyWhenNothingMatches(t *testing.T) {
 	got := toolInput(map[string]any{"hook_event_name": "PreToolUse"})
 	m, ok := got.(map[string]any)
@@ -139,40 +121,36 @@ func TestPostTextFallsBackToWholePayloadMinusSkipKeys(t *testing.T) {
 
 func TestHookModeMapsEventsAcrossTools(t *testing.T) {
 	cases := map[string]string{
-		"PreToolUse":           "pre",
-		"preToolUse":           "pre",
-		"beforeShellExecution": "pre",
-		"beforeReadFile":       "pre",
-		"UserPromptSubmit":     "pre",
-		"UserPromptExpansion":  "pre",
-		"PreInvocation":        "pre",
-		"PostToolUse":          "post",
-		"postToolUse":          "post",
-		"afterShellExecution":  "post",
-		"PostToolBatch":        "post",
-		"SessionStart":         "",
-		"Stop":                 "",
-		"":                     "",
+		"PreToolUse":          "pre",
+		"preToolUse":          "pre",
+		"UserPromptSubmit":    "pre",
+		"UserPromptExpansion": "pre",
+		"PreInvocation":       "pre",
+		"PostToolUse":         "post",
+		"postToolUse":         "post",
+		"PostToolBatch":       "post",
+		"SessionStart":        "",
+		"Stop":                "",
+		"":                    "",
 	}
 	for event, want := range cases {
-		got := hookMode(map[string]any{"hook_event_name": event})
+		got := HookMode(map[string]any{"hook_event_name": event})
 		if got != want {
-			t.Errorf("hookMode(%q) = %q, want %q", event, got, want)
+			t.Errorf("HookMode(%q) = %q, want %q", event, got, want)
 		}
 	}
 }
 
 func TestHookModeReadsCamelCaseEventName(t *testing.T) {
-	// Cursor and Antigravity payloads use hookEventName, not hook_event_name.
+	// Antigravity payloads use hookEventName, not hook_event_name.
 	for event, want := range map[string]string{
-		"beforeShellExecution": "pre",
-		"PreInvocation":        "pre",
-		"PreToolUse":           "pre",
-		"PostToolUse":          "post",
+		"PreInvocation": "pre",
+		"PreToolUse":    "pre",
+		"PostToolUse":   "post",
 	} {
-		got := hookMode(map[string]any{"hookEventName": event})
+		got := HookMode(map[string]any{"hookEventName": event})
 		if got != want {
-			t.Fatalf("hookMode(camelCase %q) = %q, want %q", event, got, want)
+			t.Fatalf("HookMode(camelCase %q) = %q, want %q", event, got, want)
 		}
 	}
 }

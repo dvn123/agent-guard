@@ -32,10 +32,9 @@ type Adapter interface {
 var registry = []Metadata{
 	{ID: "antigravity", DisplayName: "Antigravity", ProtocolVersion: "hooks-v1", Adapter: antigravityAdapter{}},
 	{ID: "claude", DisplayName: "Claude Code", ProtocolVersion: "hooks-v1", Adapter: claudeAdapter{}},
-	{ID: "codex", DisplayName: "Codex", ProtocolVersion: "hooks-v1", Adapter: codexAdapter{}},
-	{ID: "cursor", DisplayName: "Cursor", ProtocolVersion: "hooks-v1", Adapter: cursorAdapter{}},
-	{ID: "opencode", DisplayName: "OpenCode", ProtocolVersion: "plugin-v1", Adapter: pluginAdapter{}},
-	{ID: "pi", DisplayName: "Pi", ProtocolVersion: "plugin-v1", Adapter: pluginAdapter{}},
+	{ID: "codex", DisplayName: "Codex", ProtocolVersion: "hooks-v1", Adapter: stderrAdapter{}},
+	{ID: "opencode", DisplayName: "OpenCode", ProtocolVersion: "plugin-v1", Adapter: stderrAdapter{}},
+	{ID: "pi", DisplayName: "Pi", ProtocolVersion: "plugin-v1", Adapter: stderrAdapter{}},
 }
 
 // All returns a copy of the ordered integration registry.

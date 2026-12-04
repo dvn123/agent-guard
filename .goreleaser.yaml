@@ -45,7 +45,6 @@ archives:
       - integrations/marketplace/plugins/agent-guard/.claude-plugin/plugin.json
       - integrations/marketplace/plugins/agent-guard/.codex-plugin/plugin.json
       - integrations/marketplace/plugins/agent-guard/hooks/*.json
-      - integrations/cursor/hooks.json
       - integrations/opencode-pi/agent-guard/*.js
       - scripts/install.sh
       - scripts/guard-allow

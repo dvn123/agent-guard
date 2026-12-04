@@ -35,8 +35,7 @@ For a recognized pre-tool or post-tool event that reaches Agent Guard:
 - A partial post-output redaction is returned only after a clean verifying
   re-scan.
 - The launcher converts missing binaries and unexpected hook exit codes into
-  exit 2. Cursor pre hooks receive explicit deny JSON where required; Cursor
-  post hooks can only warn.
+  exit 2.
 - A candidate installation replaces the last-known-good binary only after an
   isolated launcher-mediated self-test succeeds.
 

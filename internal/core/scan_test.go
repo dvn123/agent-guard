@@ -177,9 +177,9 @@ func TestLoadAllowlistParsesKeysIgnoringBlanksAndComments(t *testing.T) {
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatalf("WriteFile: %v", err)
 	}
-	allowed, err := loadAllowlist(path)
+	allowed, err := LoadAllowlist(path)
 	if err != nil {
-		t.Fatalf("loadAllowlist: %v", err)
+		t.Fatalf("LoadAllowlist: %v", err)
 	}
 	for _, key := range []string{"abc123", "def456"} {
 		if _, ok := allowed[key]; !ok {
@@ -192,9 +192,9 @@ func TestLoadAllowlistParsesKeysIgnoringBlanksAndComments(t *testing.T) {
 }
 
 func TestLoadAllowlistMissingFileIsNotAnError(t *testing.T) {
-	allowed, err := loadAllowlist(filepath.Join(t.TempDir(), "does-not-exist"))
+	allowed, err := LoadAllowlist(filepath.Join(t.TempDir(), "does-not-exist"))
 	if err != nil {
-		t.Fatalf("loadAllowlist: %v", err)
+		t.Fatalf("LoadAllowlist: %v", err)
 	}
 	if len(allowed) != 0 {
 		t.Fatalf("allowed = %#v, want empty", allowed)

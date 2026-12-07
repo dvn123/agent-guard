@@ -596,6 +596,20 @@ func TestScanExclusionsStayNarrow(t *testing.T) {
 		{"keystore password in java tool options", `Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.keyStorePassword=` + fakeSecret(16)},
 		{"truststore password outside java tool options", `java -Djavax.net.ssl.trustStorePassword=` + fakeSecret(16) + ` -jar app.jar`},
 		{"other key beside truststore password", `JAVA_TOOL_OPTIONS=-Djavax.net.ssl.trustStorePassword=` + fakeSecret(16) + ` -Dvendor.api.key=` + fakeSecret(32)},
+		{"real secret under key field", `{"key": "` + fakeSecret(32) + `"}`},
+		{"real secret under issueIdOrKey field", `{"issueIdOrKey": "` + fakeSecret(32) + `"}`},
+		{"jira key shape under apiKey", `{"api` + `Key":"ACMEOPS-` + `4892"}`},
+		{"jira key shape under api-key", `"api-` + `key": "ACMEOPS-` + `4892"`},
+		{"jira key shape under api key phrase", `api ` + `key: ACMEOPS-` + `4892`},
+		{"multi-segment key under key field", `{"` + `key":"ACMEOPS-` + `4892-Z9Q7"}`},
+		{"overlong issue number under key field", `{"` + `key":"ACMEOPS-` + `1234567890"}`},
+		{"secret beside jira issue key", `{"` + `key":"ACMEOPS-` + `4892","secret":"` + fakeSecret(32) + `"}`},
+		{"provider token in nextPageToken", `{"nextPageToken":"` + ghToken() + `"}`},
+		{"provider token base64 in nextPageToken", `{"nextPageToken":"` + base64.StdEncoding.EncodeToString([]byte("token="+ghToken())) + `"}`},
+		{"bare pageToken field", `{"page` + `Token":"` + fakeSecret(32) + `"}`},
+		{"page_access_token field", `{"page_access_` + `token":"` + fakeSecret(32) + `"}`},
+		{"prefixed nextPageToken field", `{"api-nextPage` + `Token":"` + fakeSecret(32) + `"}`},
+		{"secret beside nextPageToken", `{"nextPageToken":"` + base64.StdEncoding.EncodeToString([]byte("updated&ORDER_DESC#100245")) + `","api_` + `key":"` + fakeSecret(32) + `"}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			findings, err := scan(testDetector(t), tc.text, nil)
@@ -604,6 +618,47 @@ func TestScanExclusionsStayNarrow(t *testing.T) {
 			}
 			if len(findings) == 0 {
 				t.Fatal("not flagged")
+			}
+		})
+	}
+}
+
+// TestScanAdditionalExclusionShapes exercises exclusion contexts constructed
+// at runtime so this test file does not self-trip (unquoted JS calls, YAML,
+// query strings, and adjacent keys).
+func TestScanAdditionalExclusionShapes(t *testing.T) {
+	det := testDetector(t)
+	k1 := "ACMEOPS-" + "4892"
+	k2 := "WESTCORP-" + "2748"
+	cursor := base64.StdEncoding.EncodeToString([]byte("updated&ORDER_DESC#Long&1760000000000%Int&100245"))
+	for _, tc := range []struct {
+		name string
+		text string
+	}{
+		{"pretty json key", "{\n  \"" + `key": "` + k1 + "\",\n  \"description\": \"\"\n}"},
+		{"js tool call", `tools.atlassian.getJiraIssue({cloudId:c,issueIdOrKey:'` + k2 + `',view:'evidence'})`},
+		{"js const assignment", `const issueIdOrKey = '` + k1 + `';`},
+		{"js object unquoted key", `{` + `key: '` + k1 + `'}`},
+		{"adjacent keys without overlap loss", `{` + `key:'` + k1 + `',issueKey:'` + k2 + `'}`},
+		{"yaml indented key", "issue:\n  " + `key: ` + k1 + "\n"},
+		{"alphanumeric project key", `{"` + `key":"G3VENDR-` + `4892"}`},
+		{"snake case issue_key", `issue_` + `key = "` + k1 + `"`},
+		{"jira_key", `jira_` + `key = "` + k1 + `"`},
+		{"js nextPageToken arg", `tools.atlassian.searchJiraIssuesUsingJql({cloudId:c,nextPageToken:'` + cursor + `'})`},
+		{"query string nextPageToken", `https://api.example.com/v1/items?limit=50&nextPageToken=` + cursor},
+		{"pretty json next_page_token", "{\n  \"count\": 191,\n  \"next_page_token\": \"" + cursor + "\"\n}"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			raw := det.DetectContext(context.Background(), sources.Fragment{Raw: tc.text})
+			if !slices.ContainsFunc(raw, func(f report.Finding) bool { return f.RuleID == "generic-api-key" }) {
+				t.Fatalf("input is not flagged by generic-api-key without exclusions: %q", tc.text)
+			}
+			findings, err := scan(det, tc.text, nil)
+			if err != nil {
+				t.Fatalf("scan: %v", err)
+			}
+			if len(findings) != 0 {
+				t.Fatalf("still flagged: %#v", findings)
 			}
 		})
 	}

@@ -109,3 +109,31 @@ examples = [
   "Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/Users/someone/.certs/java-cacerts -Djavax.net.ssl.trustStorePassword=DmCVP1sWaNr54bvl\nopenjdk version \"21.0.11\" 2026-04-21\n",
   "JAVA_TOOL_OPTIONS=-Djavax.net.ssl.trustStore=/Users/someone/.certs/java-cacerts -Djavax.net.ssl.trustStorePassword=DmCVP1sWaNr54bvl -Xmx2g\n",
 ]
+
+[[exclusion]]
+id = "jira-issue-key"
+description = """
+Jira issue keys (<PROJECT>-<NUMBER>) in Jira REST / Atlassian MCP responses \
+("key") and tool inputs ("issueIdOrKey" and related Jira key fields). Longer \
+project keys with distinct issue numbers cross generic-api-key's entropy \
+threshold when paired with a key-named field."""
+rules = ["generic-api-key"]
+pattern = '''(?:(?:(?m:^)[ \t]*|[{,(]\s*)key|["']key["']|\b(?:issueIdOrKey|issueKey|issue_key|jiraKey|jira_key)["']?)\s*[:=]\s*["']?([A-Z][A-Z0-9]{1,9}-[1-9][0-9]{0,6})\b'''
+examples = [
+  "{\"data\":{\"isLast\":true,\"issues\":[{\"id\":\"100245\",\"key\":\"ACMEOPS-4892\",\"fields\":{\"summary\":\"Example issue\"}}]}}",
+  "{\"cloudId\":\"example.atlassian.net\",\"issueIdOrKey\":\"WESTCORP-2748\",\"view\":\"compact\"}",
+]
+
+[[exclusion]]
+id = "next-page-token"
+description = """
+Pagination cursors returned in nextPageToken (Jira / Atlassian MCP, Google \
+APIs) and next_page_token (Databricks / REST APIs), and passed back to fetch \
+the next page. They encode query or offset cursors, not credentials; provider \
+tokens inside the value still match their own rules."""
+rules = ["generic-api-key"]
+pattern = '''(?:(?m:^)|[\s{,(?&"'])(?:nextPageToken|next_page_token)["']?\s*[:=]\s*["']?([A-Za-z0-9+/=._-]+)'''
+examples = [
+  "{\"data\":{\"nextPageToken\":\"dXBkYXRlZCZPUkRFUl9ERVNDI0xvbmcmMTc2MDAwMDAwMDAwMCVJbnQmMTAwMjQ1\",\"isLast\":false,\"issues\":[]}}",
+  "{\"count\":191,\"next_page_token\":\"eyJvZmZzZXQiOjIwMCwiY3Vyc29yIjoiOGY0YTJjOTFiN2UzNGQwNmE1YzE5ZTJmIn0=\",\"models\":[]}",
+]

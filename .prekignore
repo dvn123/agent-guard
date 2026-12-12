@@ -1,0 +1,2 @@
+# vendor/ is third-party code; skip the hook configs it ships.
+vendor/

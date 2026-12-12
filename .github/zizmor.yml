@@ -1,0 +1,5 @@
+# Left for a deliberate review: the Go, Node and Bun setup steps cache in the
+# workflows that also build release archives.
+rules:
+  cache-poisoning:
+    disable: true

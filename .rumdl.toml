@@ -1,0 +1,3 @@
+# Long shell commands in code blocks stay on one line so they can be copied.
+[MD013]
+code-blocks = false

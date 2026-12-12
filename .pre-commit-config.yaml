@@ -1,0 +1,102 @@
+# prek (pre-commit compatible). `prek install` once per clone; `mise run lint`
+# runs every hook over the tree.
+#
+# Formatters come first, then the checks read what they wrote. Hooks with the same
+# priority run at the same time: the formatters in one group each own different file
+# types, and the checks change nothing.
+#
+# Never formatted: vendor/ (third-party, rewritten by `go mod vendor`), host
+# contract fixtures, lockfiles, and agent instructions.
+default_stages: [pre-commit, manual]
+exclude: ^(vendor/|internal/integration/testdata/|go\.sum$|mise\.lock$|AGENTS\.md$)
+
+repos:
+  - repo: builtin
+    hooks:
+      - id: trailing-whitespace
+        priority: 0
+      - id: end-of-file-fixer
+        priority: 1
+
+  - repo: local
+    hooks:
+      # Formatters.
+      - id: gofumpt
+        name: gofumpt
+        entry: gofumpt -w
+        stage_fixed: true
+        language: system
+        types: [go]
+        priority: 10
+      - id: shfmt
+        name: shfmt
+        entry: shfmt -w
+        stage_fixed: true
+        language: system
+        types: [shell]
+        exclude_types: [zsh]
+        priority: 10
+      - id: biome
+        name: biome check
+        entry: biome check --write --no-errors-on-unmatched
+        stage_fixed: true
+        language: system
+        files: \.(jsonc?|[cm]?js)$
+        priority: 10
+      - id: taplo
+        name: taplo fmt
+        entry: taplo fmt
+        stage_fixed: true
+        language: system
+        files: \.toml$
+        priority: 10
+      - id: yamlfmt
+        name: yamlfmt
+        entry: yamlfmt
+        stage_fixed: true
+        language: system
+        files: \.ya?ml$
+        priority: 10
+      - id: rumdl
+        name: rumdl check
+        entry: rumdl check --fix
+        stage_fixed: true
+        language: system
+        files: \.md$
+        priority: 10
+
+      # Checks.
+      - id: go-vet
+        name: go vet
+        entry: go vet ./...
+        language: system
+        types: [go]
+        pass_filenames: false
+        priority: 20
+      - id: shellcheck
+        name: shellcheck
+        entry: shellcheck
+        language: system
+        types: [shell]
+        exclude_types: [zsh]
+        priority: 20
+      - id: actionlint
+        name: actionlint
+        entry: actionlint
+        language: system
+        files: ^\.github/workflows/
+        priority: 20
+      - id: zizmor
+        name: zizmor
+        entry: zizmor --offline --config .github/zizmor.yml .github/workflows
+        language: system
+        files: ^\.github/(workflows/|zizmor\.yml$)
+        pass_filenames: false
+        priority: 20
+
+  - repo: builtin
+    hooks:
+      - id: check-merge-conflict
+        priority: 20
+      - id: check-shebang-scripts-are-executable
+        priority: 20

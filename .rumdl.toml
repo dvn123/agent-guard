@@ -1,3 +1,4 @@
-# Long shell commands in code blocks stay on one line so they can be copied.
-[MD013]
-code-blocks = false
+# Prose wraps where its author broke it, and aligning table pipes would churn
+# every row of a table when one cell changes.
+[global]
+disable = ["MD013", "MD060"]

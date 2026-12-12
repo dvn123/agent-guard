@@ -5,16 +5,23 @@ on:
     tags:
       - "v*"
 
-permissions:
-  contents: write
-  id-token: write
-  attestations: write
-  artifact-metadata: write
+permissions: {}
+
+# Two tags pushed together release one after the other; a release never stops halfway.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
 
 jobs:
   release:
+    name: Release
     if: github.repository == 'dvn123/agent-guard'
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write # create the draft release and upload its archives
+      id-token: write # sign the build provenance attestation
+      attestations: write # store the attestation
+      artifact-metadata: write # record the attested archives as artifact metadata
     steps:
       - name: Check out source and tags
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -9,8 +9,14 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same branch or pull request makes an older run moot.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
+    name: Test on ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:

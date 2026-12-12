@@ -21,9 +21,9 @@ preserves the last-known-good binary.
 - False-positive exceptions are SHA-256 hashes of matched values, not plaintext
   secrets.
 - Host behavior is part of the boundary. The adapters use each host's strongest
-  available response, and dense matches can outlive Agent Guard's cooperative deadline. Read
-  [Security](SECURITY.md), [Threat model](docs/THREAT_MODEL.md), and
-  [Limitations](docs/LIMITATIONS.md) before relying on the guard.
+  available response, and dense matches can outlive Agent Guard's cooperative
+  deadline. Read [Security](SECURITY.md), [Threat model](docs/THREAT_MODEL.md),
+  and [Limitations](docs/LIMITATIONS.md) before relying on the guard.
 
 Agent Guard reduces accidental secret exposure. It is not a sandbox, an access
 control system, or a replacement for credential rotation.

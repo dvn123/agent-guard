@@ -2,6 +2,7 @@
 // on secret values. Any engine error or scan-deadline truncation blocks: a
 // guard that fails closed does not get a backup engine or a hand-rolled
 // pre-filter.
+
 package core
 
 import (
@@ -359,7 +360,7 @@ func replaceStringLeaves(value any, replacements []string, index *int) any {
 			return value
 		}
 		replacement := replacements[*index]
-		*index = *index + 1
+		*index++
 		return replacement
 	case map[string]any:
 		updated := make(map[string]any, len(value))

@@ -7,12 +7,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"os/user"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -426,8 +427,9 @@ func TestAllowlistIsConfinedToThrowawayHome(t *testing.T) {
 
 func TestConcurrentInvocationsAndStartupBudget(t *testing.T) {
 	home := newHome(t, true)
-	var samples []time.Duration
-	for range 7 {
+	const runs = 7
+	samples := make([]time.Duration, 0, runs)
+	for range runs {
 		start := time.Now()
 		got := runLauncher(t, home, []string{"--tool", "codex"}, cleanPayload())
 		samples = append(samples, time.Since(start))
@@ -435,7 +437,7 @@ func TestConcurrentInvocationsAndStartupBudget(t *testing.T) {
 			t.Fatalf("clean invocation exit = %d", got.exitCode)
 		}
 	}
-	sort.Slice(samples, func(i, j int) bool { return samples[i] < samples[j] })
+	slices.Sort(samples)
 	if median := samples[len(samples)/2]; median >= 250*time.Millisecond {
 		t.Fatalf("startup p50 %s exceeds 250ms", median)
 	}
@@ -512,7 +514,7 @@ func TestInstallerIsAtomicAndDoesNotMergeHostConfig(t *testing.T) {
 func TestInstallerBuildFailurePreservesLastKnownGood(t *testing.T) {
 	home := t.TempDir()
 	destination := filepath.Join(home, ".local/bin/agent-guard")
-	if err := os.MkdirAll(filepath.Dir(destination), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(destination), 0o750); err != nil {
 		t.Fatal(err)
 	}
 	writeExecutable(t, destination, "#!/bin/sh\nexit 0\n")
@@ -554,18 +556,17 @@ func TestInstallerBuildFailurePreservesLastKnownGood(t *testing.T) {
 func TestReleaseBundleInstallerUsesPackagedBinary(t *testing.T) {
 	bundle := t.TempDir()
 	for _, directory := range []string{"scripts", "integrations/launcher"} {
-		if err := os.MkdirAll(filepath.Join(bundle, directory), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Join(bundle, directory), 0o750); err != nil {
 			t.Fatal(err)
 		}
 	}
-	copyFile(t, filepath.Join(repoRoot, "scripts/install.sh"), filepath.Join(bundle, "scripts/install.sh"), 0o755)
-	copyFile(
+	copyExecutable(t, filepath.Join(repoRoot, "scripts/install.sh"), filepath.Join(bundle, "scripts/install.sh"))
+	copyExecutable(
 		t,
 		filepath.Join(repoRoot, "integrations/launcher/run.sh"),
 		filepath.Join(bundle, "integrations/launcher/run.sh"),
-		0o755,
 	)
-	copyFile(t, testBinary, filepath.Join(bundle, "agent-guard"), 0o755)
+	copyExecutable(t, testBinary, filepath.Join(bundle, "agent-guard"))
 
 	home := t.TempDir()
 	command := exec.Command(filepath.Join(bundle, "scripts/install.sh"))
@@ -595,9 +596,9 @@ func newHome(t *testing.T, installCandidate bool) string {
 			t.Fatal(err)
 		}
 	}
-	copyFile(t, filepath.Join(repoRoot, "integrations/launcher/run.sh"), filepath.Join(configDir, "run.sh"), 0o755)
+	copyExecutable(t, filepath.Join(repoRoot, "integrations/launcher/run.sh"), filepath.Join(configDir, "run.sh"))
 	if installCandidate {
-		copyFile(t, testBinary, filepath.Join(binDir, "agent-guard"), 0o755)
+		copyExecutable(t, testBinary, filepath.Join(binDir, "agent-guard"))
 	}
 	return home
 }
@@ -635,8 +636,8 @@ func runCommand(t *testing.T, command *exec.Cmd) result {
 	err := command.Run()
 	exitCode := 0
 	if err != nil {
-		exit, ok := err.(*exec.ExitError)
-		if !ok {
+		var exit *exec.ExitError
+		if !errors.As(err, &exit) {
 			t.Fatalf("run %v: %v", command.Args, err)
 		}
 		exitCode = exit.ExitCode()
@@ -678,13 +679,13 @@ func hookCommands(t *testing.T, path string) []string {
 	return commands
 }
 
-func copyFile(t *testing.T, source, target string, mode os.FileMode) {
+func copyExecutable(t *testing.T, source, target string) {
 	t.Helper()
 	data, err := os.ReadFile(source)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(target, data, mode); err != nil {
+	if err := os.WriteFile(target, data, 0o700); err != nil { //nolint:gosec // G306: the test runs this file, so it must be executable
 		t.Fatal(err)
 	}
 }
@@ -698,7 +699,7 @@ func writeFile(t *testing.T, path, body string) {
 
 func writeExecutable(t *testing.T, path, body string) {
 	t.Helper()
-	if err := os.WriteFile(path, []byte(body), 0o755); err != nil {
+	if err := os.WriteFile(path, []byte(body), 0o700); err != nil { //nolint:gosec // G306: the test runs this file, so it must be executable
 		t.Fatal(err)
 	}
 }

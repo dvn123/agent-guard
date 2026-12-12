@@ -26,6 +26,7 @@
 // whatever scopes it was minted with — and the shape is common in agent
 // output: terraform plan/apply, gcloud auth print-access-token, and any curl
 // carrying an Authorization header.
+
 package core
 
 import (
@@ -38,7 +39,7 @@ import (
 // disappearing and regressing recall. Duplicate findings on one span are
 // harmless: redaction is idempotent and specificity suppression handles the
 // overlap.
-const gcpOAuthAccessTokenRuleID = "agent-guard-gcp-oauth-access-token"
+const gcpOAuthAccessTokenRuleID = "agent-guard-gcp-oauth-access-token" //nolint:gosec // G101: a rule ID, not a credential
 
 // The vendor prefix is a literal, so this is a cheap, high-precision rule and
 // the keyword prefilter below keeps it off every scan that cannot match.
@@ -55,7 +56,7 @@ const gcpOAuthAccessTokenRuleID = "agent-guard-gcp-oauth-access-token"
 // whole token is captured however long it grows; the class excludes
 // whitespace and quotes, so the match still stops at the end of the literal.
 // RE2: no lookarounds, and repeat counts cap at 1000.
-const gcpOAuthAccessTokenPattern = `\bya29\.[\w./+-]{20,}`
+const gcpOAuthAccessTokenPattern = `\bya29\.[\w./+-]{20,}` //nolint:gosec // G101: the detection pattern, not a credential
 
 // Lowercase to match the keyword prefilter, which lowercases the scanned text
 // before the Aho-Corasick pass.

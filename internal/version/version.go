@@ -2,7 +2,10 @@
 package version
 
 var (
+	// Version is the release tag.
 	Version = "dev"
-	Commit  = "unknown"
-	Date    = "unknown"
+	// Commit is the source revision of the build.
+	Commit = "unknown"
+	// Date is the build time.
+	Date = "unknown"
 )

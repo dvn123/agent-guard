@@ -5,6 +5,7 @@
 //
 // Embedded rather than read at runtime for the same reason as the local
 // rules: a tool payload or an agent must not be able to extend the list.
+
 package core
 
 import (

@@ -1,3 +1,4 @@
+// Command agent-guard is the Agent Guard hook and diagnostics binary.
 package main
 
 import (

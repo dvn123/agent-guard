@@ -2,6 +2,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"io"
 
@@ -87,7 +88,7 @@ func parseTool(args []string) (string, error) {
 		return "codex", nil
 	}
 	if len(args) != 2 || args[0] != "--tool" || args[1] == "" {
-		return "", fmt.Errorf("usage: agent-guard [hook] --tool {antigravity,claude,codex,opencode,pi}")
+		return "", errors.New("usage: agent-guard [hook] --tool {antigravity,claude,codex,opencode,pi}")
 	}
 	return args[1], nil
 }

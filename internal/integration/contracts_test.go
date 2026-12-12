@@ -46,7 +46,6 @@ func TestVersionedHostContracts(t *testing.T) {
 
 	synthetic := "sk_" + "live_" + "4eC39HqLyj" + "WDarjtT1zdp7dc"
 	for _, contractPath := range paths {
-		contractPath := contractPath
 		t.Run(filepath.ToSlash(filepath.Dir(contractPath)), func(t *testing.T) {
 			var contract hostContract
 			decodeFixture(t, contractPath, &contract)

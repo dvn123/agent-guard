@@ -2,6 +2,7 @@ package integration
 
 import (
 	"encoding/json"
+	"maps"
 	"sort"
 	"strings"
 
@@ -104,9 +105,7 @@ func claudeAgentFallback(original any, clean string) (any, bool) {
 		return nil, false
 	}
 	updated := make(map[string]any, len(response))
-	for key, value := range response {
-		updated[key] = value
-	}
+	maps.Copy(updated, response)
 	switch response["status"] {
 	case "completed":
 		if _, ok := response["content"]; !ok {

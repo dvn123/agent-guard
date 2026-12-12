@@ -31,6 +31,7 @@
 // Deliberately not solved by config file. agent-guard uses only the embedded
 // default config so a tool payload cannot extend or weaken it; reading an
 // external TOML would trade that guarantee away to fix a recall gap.
+
 package core
 
 import (

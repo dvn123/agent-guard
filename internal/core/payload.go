@@ -5,6 +5,7 @@
 // echoed-input fields, but only OUTSIDE output containers — a nested response
 // key that happens to be named "command" is genuinely tool output and must be
 // scanned.
+
 package core
 
 import (

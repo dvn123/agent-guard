@@ -7,16 +7,16 @@ output_dir=${1:-dist}
 mkdir -p "$output_dir"
 
 build() {
-	goos=$1
-	goarch=$2
-	output="$output_dir/agent-guard_${goos}_${goarch}"
-	(
-		CGO_ENABLED=0 \
-			GOOS=$goos \
-			GOARCH=$goarch \
-			GOTOOLCHAIN=local \
-			go build -mod=vendor -trimpath -o "$output" ./cmd/agent-guard
-	)
+  goos=$1
+  goarch=$2
+  output="$output_dir/agent-guard_${goos}_${goarch}"
+  (
+    CGO_ENABLED=0 \
+      GOOS=$goos \
+      GOARCH=$goarch \
+      GOTOOLCHAIN=local \
+      go build -mod=vendor -trimpath -o "$output" ./cmd/agent-guard
+  )
 }
 
 build darwin arm64

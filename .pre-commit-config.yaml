@@ -81,7 +81,7 @@ repos:
         priority: 20
       - id: shellcheck
         name: shellcheck
-        entry: shellcheck -x
+        entry: shellcheck
         language: system
         types: [shell]
         exclude_types: [zsh]

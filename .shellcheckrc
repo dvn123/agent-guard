@@ -1,0 +1,7 @@
+# Follow `source` lines, and run the optional checks that find real defects.
+external-sources=true
+enable=add-default-case
+enable=avoid-nullary-conditions
+enable=check-unassigned-uppercase
+enable=deprecate-which
+enable=require-double-brackets

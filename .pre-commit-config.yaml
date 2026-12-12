@@ -43,9 +43,9 @@ repos:
         language: system
         files: \.(jsonc?|[cm]?js)$
         priority: 10
-      - id: taplo
-        name: taplo fmt
-        entry: taplo fmt
+      - id: tombi
+        name: tombi format
+        entry: tombi format
         stage_fixed: true
         language: system
         files: \.toml$
@@ -66,6 +66,12 @@ repos:
         priority: 10
 
       # Checks.
+      - id: tombi-lint
+        name: tombi lint
+        entry: tombi lint
+        language: system
+        files: \.toml$
+        priority: 20
       - id: go-vet
         name: go vet
         entry: go vet ./...

@@ -51,13 +51,13 @@ func TestMain(m *testing.M) {
 		command.Env = append(os.Environ(), "GOTOOLCHAIN=local", "CGO_ENABLED=0")
 		if output, buildErr := command.CombinedOutput(); buildErr != nil {
 			fmt.Fprintf(os.Stderr, "build black-box candidate: %v\n%s", buildErr, output)
-			os.RemoveAll(buildDir)
+			_ = os.RemoveAll(buildDir)
 			os.Exit(1)
 		}
 	}
 	code := m.Run()
 	if buildDir != "" {
-		os.RemoveAll(buildDir)
+		_ = os.RemoveAll(buildDir)
 	}
 	os.Exit(code)
 }

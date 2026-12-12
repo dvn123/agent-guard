@@ -3,15 +3,14 @@ linters:
   default: standard
   settings:
     errcheck:
-      # Writes to a terminal stream and cleanup in tests have no useful recovery.
+      # A failed write to a terminal stream has no useful recovery.
       exclude-functions:
         - fmt.Fprint
         - fmt.Fprintf
         - fmt.Fprintln
-        - (*os.File).Close
-        - os.RemoveAll
     staticcheck:
-      # SA1019: the scanner still calls betterleaks' deprecated DetectContext.
+      # SA1019: the scanner calls betterleaks' deprecated DetectContext on purpose. Its
+      # replacements are DetectString, which takes no deadline, and Run, a different pipeline.
       checks: ["all", "-ST1000", "-ST1003", "-ST1016", "-ST1020", "-ST1021", "-ST1022", "-SA1019"]
 formatters:
   enable:

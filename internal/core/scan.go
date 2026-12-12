@@ -390,7 +390,7 @@ func LoadAllowlist(path string) (map[string]struct{}, error) {
 		}
 		return nil, err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	scanner := bufio.NewScanner(file)
 	for scanner.Scan() {
